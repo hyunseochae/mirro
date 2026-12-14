@@ -1,0 +1,16 @@
+{
+  "name": "lumen-maze",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LUMEN — 1인칭 미로 탈출 (게임 + 탈출 랭킹 서버)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

@@ -1,0 +1,29 @@
+# Render Blueprint — Render 대시보드에서 New > Blueprint 로 이 저장소를 고르면
+# 웹 서비스(게임 + 랭킹 API)와 Postgres(랭킹 저장)가 한 번에 만들어진다.
+#
+# 주의: Render 무료 Postgres 는 만든 지 30일 뒤 만료된다(유료 전환 전까지 접근 불가, 이후 삭제).
+#       오래 유지하려면 DB 를 유료 플랜으로 올리거나, 아래 DATABASE_URL 을 다른 Postgres
+#       (예: Neon, Supabase 무료 DB)의 접속 주소로 바꾸면 된다. 코드는 그대로 동작한다.
+databases:
+  - name: lumen-db
+    plan: free
+    region: singapore        # 웹 서비스와 같은 리전이어야 내부 주소로 붙는다
+
+services:
+  - type: web
+    name: lumen
+    runtime: node
+    plan: free               # 15분간 요청이 없으면 잠들고, 다음 접속 때 깨어나는 데 1분쯤 걸린다
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lumen-db
+          property: connectionString
+      - key: ADMIN_TOKEN      # /admin 에서 기록을 지울 때 쓰는 토큰 (배포 후 Environment 탭에서 확인)
+        generateValue: true

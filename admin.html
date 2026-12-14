@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LUMEN 랭킹 관리</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;padding:32px 20px;background:#0b0d11;color:#ece7dc;font:15px/1.5 "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+p{color:rgba(236,231,220,.6);margin:0 0 20px}
+form{display:flex;gap:8px;margin-bottom:18px}
+input{flex:1;font:inherit;color:inherit;background:#14171d;border:1px solid rgba(236,231,220,.25);border-radius:8px;padding:9px 12px}
+button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(236,231,220,.25);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.14)}
+button.del{color:#ff9a80;border-color:rgba(255,120,90,.5);padding:4px 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(236,231,220,.1)}
+th{font-size:12px;font-weight:500;color:rgba(236,231,220,.5)}
+td.id{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:rgba(236,231,220,.45)}
+#msg{min-height:22px;color:#ffd49a;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>LUMEN 랭킹 관리</h1>
+  <p>Render 대시보드의 환경변수 <code>ADMIN_TOKEN</code> 값을 넣으면 등재된 기록을 보고 지울 수 있습니다.</p>
+  <form id="f"><input id="token" type="password" placeholder="관리자 토큰" autocomplete="off"><button>불러오기</button></form>
+  <div id="msg"></div>
+  <table><thead><tr><th>순위</th><th>닉네임</th><th>총 시간</th><th>표식</th><th>탈출 횟수</th><th>기록일</th><th>플레이어 ID</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id), msg = (t) => { $('msg').textContent = t; };
+const fmt = (ms) => { const s = Math.floor(ms / 1000); return String((s / 60) | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+$('token').value = sessionStorage.getItem('lumenAdmin') || '';
+
+async function call(path, method) {
+  const r = await fetch(path, { method, headers: { 'x-admin-token': $('token').value } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+async function load() {
+  try {
+    const d = await call('/api/admin/ranking', 'GET');
+    sessionStorage.setItem('lumenAdmin', $('token').value);
+    const tb = $('rows');
+    tb.textContent = '';
+    for (const r of d.rows) {
+      const tr = document.createElement('tr');
+      const cells = [r.rank, r.nickname + (r.noMap ? ' · 지도 없이' : ''), fmt(r.timeMs), r.marks, r.clears, new Date(r.at).toLocaleString('ko-KR'), r.playerId];
+      cells.forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if (i === 6) td.className = 'id'; tr.appendChild(td); });
+      const td = document.createElement('td'), b = document.createElement('button');
+      b.className = 'del'; b.textContent = '삭제';
+      b.onclick = async () => {
+        if (!confirm(`'${r.nickname}' 기록(${fmt(r.timeMs)})을 삭제할까요?`)) return;
+        try { await call('/api/admin/ranking/' + encodeURIComponent(r.playerId), 'DELETE'); await load(); } catch (e) { msg(e.message); }
+      };
+      td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+    }
+    msg(`${d.rows.length}명 등재됨 · 저장소: ${d.durable ? 'Postgres (영구)' : '파일 (서버가 재시작되면 사라질 수 있음)'}`);
+  } catch (e) { msg(e.message); }
+}
+$('f').addEventListener('submit', (e) => { e.preventDefault(); load(); });
+if ($('token').value) load();
+</script>
+</body>
+</html>
